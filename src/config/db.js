@@ -2,8 +2,17 @@ import mongoose from "mongoose";
 import { env } from "./env.js";
 
 let memoryServer = null;
+let connectionPromise = globalThis.__mongooseConnectionPromise || null;
 
 export async function connectDB() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
   mongoose.set("strictQuery", true);
 
   let uri = env.mongodbUri;
@@ -14,7 +23,7 @@ export async function connectDB() {
   // which can never connect. Spin up an in-memory MongoDB so the server
   // still runs locally. Data is lost on restart — set a real
   // MONGODB_URI in .env to persist it.
-  if (isPlaceholder && env.nodeEnv !== "production") {
+  if (isPlaceholder && env.nodeEnv !== "production" && !env.isVercel) {
     const { MongoMemoryServer } = await import("mongodb-memory-server");
     // Pin 7.0.x: MongoDB 8.x binaries need Windows 11 API sets
     // (api-ms-win-core-heap-l2-1-0.dll etc.) and fail to launch on Windows 10.
@@ -27,9 +36,21 @@ export async function connectDB() {
     );
   }
 
-  await mongoose.connect(uri, {
-    autoIndex: env.nodeEnv !== "production",
-    serverSelectionTimeoutMS: 15000,
-  });
-  console.log(`MongoDB connected (database: ${mongoose.connection.name})`);
+  connectionPromise = mongoose
+    .connect(uri, {
+      autoIndex: env.nodeEnv !== "production",
+      serverSelectionTimeoutMS: 15000,
+    })
+    .then((conn) => {
+      console.log(`MongoDB connected (database: ${mongoose.connection.name})`);
+      return conn;
+    })
+    .catch((err) => {
+      connectionPromise = null;
+      globalThis.__mongooseConnectionPromise = null;
+      throw err;
+    });
+
+  globalThis.__mongooseConnectionPromise = connectionPromise;
+  return connectionPromise;
 }

@@ -27,6 +27,7 @@ import { sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { AppError } from "../utils/appError.js";
 import { toSlug } from "../utils/slugify.js";
+import fs from "fs";
 import multer from "multer";
 import path from "path";
 import { env } from "../config/env.js";
@@ -422,8 +423,17 @@ router.get(
 );
 
 // /api/upload
+// NOTE: Pass a function for `destination` so multer does NOT call mkdirSync
+// at module import time (which crashes with EROFS on Vercel's read-only FS).
 const storage = multer.diskStorage({
-  destination: "uploads/",
+  destination: (_req, _file, cb) => {
+    try {
+      fs.mkdirSync(env.uploadDir, { recursive: true });
+      cb(null, env.uploadDir);
+    } catch (err) {
+      cb(err);
+    }
+  },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`);
