@@ -57,8 +57,8 @@ export function createAuth() {
       cookiePrefix: "greenbasket",
       defaultCookieAttributes: {
         httpOnly: true,
-        sameSite: env.nodeEnv === "production" ? "none" : "lax",
-        secure: env.nodeEnv === "production",
+        sameSite: env.nodeEnv === "production" || env.isVercel ? "none" : "lax",
+        secure: env.nodeEnv === "production" || env.isVercel,
         path: "/",
       },
     },

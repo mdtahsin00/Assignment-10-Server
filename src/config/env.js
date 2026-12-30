@@ -22,6 +22,19 @@ function normalizeOrigin(url) {
   return typeof url === "string" ? url.trim().replace(/\/+$/, "") : url;
 }
 
+const clientUrl = normalizeOrigin(process.env.CLIENT_URL || "http://localhost:3000");
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      ...(process.env.TRUSTED_ORIGINS || "http://localhost:3000")
+        .split(",")
+        .map(normalizeOrigin)
+        .filter(Boolean),
+      clientUrl,
+    ].filter(Boolean)
+  )
+);
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT || 5000),
@@ -29,11 +42,8 @@ export const env = {
   mongodbUri: normalizeMongoUri(process.env.MONGODB_URI),
   betterAuthSecret: process.env.BETTER_AUTH_SECRET,
   betterAuthUrl: normalizeOrigin(process.env.BETTER_AUTH_URL || "http://localhost:5000"),
-  clientUrl: normalizeOrigin(process.env.CLIENT_URL || "http://localhost:3000"),
-  trustedOrigins: (process.env.TRUSTED_ORIGINS || "http://localhost:3000")
-    .split(",")
-    .map(normalizeOrigin)
-    .filter(Boolean),
+  clientUrl,
+  trustedOrigins,
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",

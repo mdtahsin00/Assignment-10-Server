@@ -35,13 +35,23 @@ import { env } from "../config/env.js";
 const router = Router();
 
 // /api/auth (Better Auth handler + guard against public admin self-registration)
-router.all("/auth/*", authLimiter, async (req, res, next) => {
-  if (req.method === "POST" && req.path.includes("sign-up") && req.body?.role === "admin") {
-    return next(new AppError("Public registration as Admin is forbidden", 403, "ADMIN_SELF_SIGNUP"));
+router.all(
+  "/auth/*",
+  (req, res, next) => {
+    // Do not apply strict brute-force limit to read-only session checks.
+    if (req.method === "GET" && req.path === "/auth/get-session") {
+      return next();
+    }
+    return authLimiter(req, res, next);
+  },
+  async (req, res, next) => {
+    if (req.method === "POST" && req.path.includes("sign-up") && req.body?.role === "admin") {
+      return next(new AppError("Public registration as Admin is forbidden", 403, "ADMIN_SELF_SIGNUP"));
+    }
+    const handler = toNodeHandler(req.app.locals.auth);
+    return handler(req, res);
   }
-  const handler = toNodeHandler(req.app.locals.auth);
-  return handler(req, res);
-});
+);
 
 // /api/users
 router.get(
